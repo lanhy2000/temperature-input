@@ -12,15 +12,10 @@
 
 ## 在线演示
 
-<https://bjfu_lhy_lanhy2000.gitee.io/temperature-input/demo.html>
+Gitee Pages 服务已下线，本仓库暂未托管在线演示。查看效果的方式：
 
-页面由 Gitee Pages 托管，仓库根目录的 `index.html` 会自动跳转到 `demo.html`。开通与更新步骤：
-
-1. Gitee 账号完成实名认证（账号设置内），仓库需为公开仓库；
-2. 打开仓库页 → 顶部「服务」菜单 →「Gitee Pages」；
-3. 部署分支选 `main`、目录选 `root`，点击「启动服务」；
-4. 访问地址即为 `https://<用户名>.gitee.io/<仓库名>/`；
-5. 之后每次 `git push` 后需回到该页面手动点击「更新」（免费版不随 push 自动重新部署）。
+- 克隆或下载本仓库，用浏览器直接打开 `demo.html`（纯静态、零依赖，无需构建与服务）；
+- 根目录的 `index.html` 为静态托管入口页（自动跳转到 `demo.html`），托管平台选定后在线地址将更新于此。
 
 ## 引入
 
