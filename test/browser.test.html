@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>温度录入插件浏览器测试</title>
+  <link rel="stylesheet" href="../temperature-input.css">
+  <style>
+    body { padding: 24px; font-family: system-ui, sans-serif; }
+    #fixture { max-width: 680px; margin-bottom: 24px; }
+    .pass { color: #15803d; }
+    .fail { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h1>浏览器交互测试</h1>
+  <div id="fixture"></div>
+  <ol id="results"></ol>
+  <script src="../temperature-input.js"></script>
+  <script>
+    const fixture = document.getElementById("fixture");
+    const results = document.getElementById("results");
+    const tests = [];
+    let plugin;
+
+    function test(name, run) {
+      tests.push({ name, run });
+    }
+
+    function assert(condition, message) {
+      if (!condition) throw new Error(message);
+    }
+
+    function equal(actual, expected, message = "值不相等") {
+      assert(Object.is(actual, expected), `${message}：期望 ${expected}，实际 ${actual}`);
+    }
+
+    function key(group, value) {
+      return fixture.querySelector(`.temperature-input__grid--${group} [aria-label$=" ${value}"]`);
+    }
+
+    function selected(group, value) {
+      equal(key(group, value).getAttribute("aria-pressed"), "true", "方块应处于选中状态");
+    }
+
+    function noSelection() {
+      equal(fixture.querySelectorAll(".temperature-input__key[aria-pressed='true']").length, 0, "不应有选中方块");
+    }
+
+    function manualInput(value) {
+      plugin.input.value = value;
+      plugin.input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    function setup(options) {
+      if (plugin) plugin.destroy();
+      fixture.replaceChildren();
+      plugin = new TemperatureInput(fixture, options);
+    }
+
+    test("整数按 2×2 排列，数字与历史按钮组成 2×6 整体并居中", () => {
+      setup();
+      equal(fixture.querySelectorAll(".temperature-input__grid--integers .temperature-input__key").length, 4);
+      equal(fixture.querySelectorAll(".temperature-input__grid--decimals .temperature-input__key:not([hidden])").length, 10);
+      equal(getComputedStyle(fixture.querySelector(".temperature-input__grid--integers")).gridTemplateColumns.split(" ").length, 2);
+      equal(getComputedStyle(fixture.querySelector(".temperature-input__grid--decimals")).gridTemplateColumns.split(" ").length, 6);
+      equal(plugin.history.parentElement, plugin.decimalGroup);
+      equal(getComputedStyle(plugin.history).display, "contents");
+      equal(getComputedStyle(plugin.body, "::before").content, '"·"', "快捷态应由 ::before 渲染组间小数点");
+      equal(getComputedStyle(plugin.undoButton).gridColumnStart, "6");
+      equal(getComputedStyle(plugin.redoButton).gridColumnStart, "6");
+      equal(Array.from(fixture.querySelectorAll(".temperature-input__grid--decimals .temperature-input__key:not([hidden])")).map((button) => button.textContent).join(""), "1234567890");
+      equal(fixture.querySelector(".temperature-input__dot").textContent, ".");
+      equal(plugin.input.inputMode, "none");
+      equal(plugin.input.placeholder, "可输入 24.0-46.5", "默认占位符应带输入引导");
+      equal(getComputedStyle(fixture.querySelector(".temperature-input__key")).position, "relative", "按键应为热区扩展启用相对定位");
+      equal(getComputedStyle(fixture.querySelector(".temperature-input__key"), "::after").content, '""', "按键应有透明热区扩展");
+      equal(plugin.errorMessage.hidden, true);
+      equal(plugin.deleteButton.hidden, true);
+      equal(fixture.querySelector(".temperature-input__hint"), null);
+      equal(plugin.undoButton.disabled, true);
+      equal(plugin.redoButton.disabled, true);
+      equal(fixture.querySelectorAll("button:not([type='button'])").length, 0);
+      const outer = fixture.getBoundingClientRect();
+      const inner = plugin.element.getBoundingClientRect();
+      assert(Math.abs((inner.left - outer.left) - (outer.right - inner.right)) <= 1, "输入组件应整体居中");
+    });
+
+    test("初始合法值自动选中对应方块", () => {
+      setup({ value: "37.4" });
+      equal(plugin.input.value, "37.4");
+      selected("integers", 37);
+      selected("decimals", 4);
+    });
+
+    test("点击方块录入，整数位默认补 .5，再次点击已选方块清空", () => {
+      setup();
+      key("integers", 36).click();
+      equal(plugin.value, "36.5");
+      selected("integers", 36);
+      selected("decimals", 5);
+      key("integers", 38).click();
+      equal(plugin.value, "38.5");
+      key("integers", 38).click();
+      equal(plugin.value, "");
+      noSelection();
+      key("integers", 39).click();
+      key("decimals", 9).click();
+      selected("integers", 39);
+      selected("decimals", 9);
+      key("decimals", 9).click();
+      equal(plugin.value, "");
+    });
+
+    test("人体范围 24.0-46.5 可输入，完整超范围值提示不合理并自动清空", () => {
+      setup();
+      manualInput("38.7");
+      selected("integers", 38);
+      selected("decimals", 7);
+      for (const value of ["24.0", "35.9", "40.0", "46.5"]) {
+        manualInput(value);
+        equal(plugin.value, value);
+        equal(plugin.errorMessage.hidden, true);
+        noSelection();
+      }
+      for (const value of ["23.9", "46.6", "50.0"]) {
+        manualInput(value);
+        equal(plugin.value, "");
+        equal(plugin.input.value, "");
+        equal(plugin.errorMessage.hidden, false);
+        equal(plugin.input.getAttribute("aria-invalid"), "true");
+      }
+      manualInput("24.0");
+      equal(plugin.errorMessage.hidden, true);
+      manualInput("38");
+      equal(plugin.value, "38");
+      noSelection();
+      plugin.input.focus();
+      plugin.input.blur();
+      equal(plugin.value, "");
+      equal(plugin.errorMessage.hidden, false);
+    });
+
+    test("聚焦默认全选，数字键盘逐字输入并在失焦后恢复温度方块", () => {
+      setup({ value: "36.5" });
+      plugin.input.focus();
+      equal(plugin.input.selectionStart, 0);
+      equal(plugin.input.selectionEnd, plugin.input.value.length);
+      equal(plugin.integerGroup.hidden, true);
+      equal(getComputedStyle(plugin.body, "::before").content, "none", "编辑态不应渲染组间分隔点");
+      equal(plugin.decimalGroup.getAttribute("aria-label"), "数字键盘");
+      equal(plugin.dotButton.parentElement, plugin.decimalGroup);
+      equal(plugin.dotButton.disabled, false);
+      equal(plugin.deleteButton.previousElementSibling, plugin.dotButton);
+      equal(plugin.deleteButton.hidden, false);
+      equal(getComputedStyle(plugin.deleteButton).gridColumnStart, "6");
+      equal(getComputedStyle(plugin.deleteButton).gridRowStart, "1");
+      equal(getComputedStyle(plugin.decimalGroup).gridTemplateColumns.split(" ").length, 7);
+      equal(getComputedStyle(plugin.undoButton).gridColumnStart, "7");
+      equal(getComputedStyle(plugin.redoButton).gridColumnStart, "7");
+      equal(plugin.dotButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true })), false);
+
+      key("decimals", 3).click();
+      key("decimals", 6).click();
+      plugin.dotButton.click();
+      key("decimals", 5).click();
+      plugin.dotButton.click();
+      equal(plugin.value, "36.5");
+      noSelection();
+      equal(document.activeElement, plugin.input);
+      plugin.input.blur();
+      equal(plugin.integerGroup.hidden, false);
+      equal(plugin.dotButton.parentElement, plugin.decimalGroup, "小数点按钮固定在小数网格内，不再移动 DOM");
+      equal(plugin.dotButton.hidden, true, "快捷态下键盘小数点应隐藏");
+      equal(plugin.dotButton.disabled, true);
+      selected("integers", 36);
+      selected("decimals", 5);
+    });
+
+    test("编辑态点击撤销、重做不丢失焦点且保持编辑布局", () => {
+      setup();
+      plugin.input.focus();
+      key("decimals", 3).click();
+      key("decimals", 6).click();
+      plugin.dotButton.click();
+      key("decimals", 5).click();
+      equal(plugin.value, "36.5");
+      equal(plugin.undoButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true })), false, "编辑态撤销应阻止默认行为避免焦点转移");
+      equal(plugin.redoButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true })), false, "编辑态重做应阻止默认行为避免焦点转移");
+      plugin.undoButton.click();
+      equal(plugin.value, "", "会话内撤销应丢弃未提交的整段输入");
+      equal(document.activeElement, plugin.input, "撤销后焦点应仍在文本框");
+      equal(plugin.integerGroup.hidden, true, "撤销后应仍处于编辑态");
+      key("decimals", 3).click();
+      key("decimals", 6).click();
+      plugin.dotButton.click();
+      key("decimals", 5).click();
+      plugin.input.blur();
+      equal(plugin.value, "36.5", "会话结束应提交一次完整温度");
+      equal(plugin.undoButton.disabled, true, "首次提交后没有更早历史，撤销不可用");
+      selected("integers", 36);
+      selected("decimals", 5);
+    });
+
+    test("数字键盘整段输入只记一次完整温度，撤销一步回退整段", () => {
+      setup({ value: "36.5" });
+      plugin.input.focus();
+      plugin.input.setSelectionRange(plugin.input.value.length, plugin.input.value.length);
+      plugin.deleteButton.click();
+      equal(plugin.value, "36.");
+      key("decimals", 7).click();
+      equal(plugin.value, "36.7");
+      plugin.undoButton.click();
+      equal(plugin.value, "36.5", "撤销应一步回到会话起点，而非逐字符回退");
+      equal(plugin.integerGroup.hidden, true);
+      plugin.input.blur();
+      equal(plugin.value, "36.5");
+      equal(plugin.undoButton.disabled, true, "会话值与会话起点相同不重复入历史");
+      selected("integers", 36);
+      selected("decimals", 5);
+    });
+
+    test("删除键支持逐位删除、全选删除及重新输入非快捷温度", () => {
+      setup({ value: "36.5" });
+      plugin.input.focus();
+      plugin.input.setSelectionRange(plugin.input.value.length, plugin.input.value.length);
+      plugin.deleteButton.click();
+      equal(plugin.value, "36.");
+      plugin.deleteButton.click();
+      equal(plugin.value, "36");
+      plugin.input.select();
+      plugin.deleteButton.click();
+      equal(plugin.value, "");
+      key("decimals", 2).click();
+      key("decimals", 4).click();
+      plugin.dotButton.click();
+      key("decimals", 0).click();
+      equal(plugin.value, "24.0");
+      equal(plugin.errorMessage.hidden, true);
+      key("decimals", 7).click();
+      equal(plugin.value, "24.0");
+    });
+
+    test("数字键盘输入完整超范围值会立即清空并提示", () => {
+      setup();
+      plugin.input.focus();
+      key("decimals", 2).click();
+      key("decimals", 3).click();
+      plugin.dotButton.click();
+      key("decimals", 9).click();
+      equal(plugin.value, "");
+      equal(plugin.errorMessage.hidden, false);
+      key("decimals", 2).click();
+      key("decimals", 4).click();
+      plugin.dotButton.click();
+      key("decimals", 0).click();
+      equal(plugin.value, "24.0");
+      equal(plugin.errorMessage.hidden, true);
+    });
+
+    test("撤销、重做同步文本、方块及按钮状态，空值不进入历史", () => {
+      setup();
+      key("integers", 36).click();
+      key("decimals", 8).click();
+      plugin.undoButton.click();
+      equal(plugin.value, "36.5");
+      selected("integers", 36);
+      selected("decimals", 5);
+      equal(plugin.redoButton.disabled, false);
+      equal(plugin.undoButton.disabled, true);
+      plugin.redoButton.click();
+      equal(plugin.value, "36.8");
+      equal(plugin.redoButton.disabled, true);
+      key("decimals", 8).click();
+      equal(plugin.value, "");
+      equal(plugin.redoButton.disabled, true);
+      plugin.undoButton.click();
+      equal(plugin.value, "36.5");
+      equal(plugin.undoButton.disabled, true);
+    });
+
+    test("撤销后的新录入清空重做分支", () => {
+      setup();
+      key("integers", 36).click();
+      key("integers", 37).click();
+      plugin.undoButton.click();
+      manualInput("39.2");
+      equal(plugin.redoButton.disabled, true);
+      equal(plugin.value, "39.2");
+    });
+
+    test("连续相同数值只保留一个历史项", () => {
+      setup({ value: "36.0" });
+      manualInput("");
+      manualInput("36.0");
+      equal(plugin.undoButton.disabled, true);
+      equal(plugin.redoButton.disabled, true);
+      manualInput("36.1");
+      manualInput("36.1");
+      plugin.undoButton.click();
+      equal(plugin.value, "36.0");
+      equal(plugin.undoButton.disabled, true);
+    });
+
+    test("公共 API、回调和自定义事件返回相同状态", () => {
+      const callbackValues = [];
+      const eventValues = [];
+      fixture.addEventListener("temperature-input:change", (event) => event.detail && eventValues.push(event.detail.value), { once: true });
+      setup({ onChange: (detail) => callbackValues.push(detail.value) });
+      plugin.setValue("36.0").setValue("39.9").undo().redo();
+      equal(plugin.getValue(), "39.9");
+      selected("integers", 39);
+      selected("decimals", 9);
+      equal(callbackValues.join(","), "36.0,39.9,36.0,39.9");
+      equal(eventValues.join(","), "36.0");
+    });
+
+    test("getNumber 对完整温度返回数值，其余返回 null", () => {
+      setup({ value: "36.5" });
+      equal(plugin.getNumber(), 36.5);
+      manualInput("36.");
+      equal(plugin.getNumber(), null);
+      manualInput("40.0");
+      equal(plugin.getNumber(), 40);
+      plugin.setValue("");
+      equal(plugin.getNumber(), null);
+    });
+
+    test("invalidPolicy keep 保留超范围值标红待改，失焦才清空", () => {
+      setup({ invalidPolicy: "keep" });
+      manualInput("50.0");
+      equal(plugin.value, "50.0", "keep 策略应保留超范围值");
+      equal(plugin.errorMessage.hidden, false);
+      equal(plugin.input.getAttribute("aria-invalid"), "true");
+      noSelection();
+      manualInput("46.5");
+      equal(plugin.value, "46.5");
+      equal(plugin.errorMessage.hidden, true);
+      equal(plugin.input.getAttribute("aria-invalid"), "false");
+      manualInput("47.2");
+      plugin.input.focus();
+      plugin.input.blur();
+      equal(plugin.value, "", "keep 策略下失焦仍应清空未修正的超范围值");
+      equal(plugin.errorMessage.hidden, false);
+    });
+
+    test("texts 选项可自定义错误文案与 aria 标签", () => {
+      setup({ texts: { rangeError: "OUT", integerGroup: "INT", keypadGroup: "PAD", undo: "UNDO" } });
+      equal(fixture.querySelector(".temperature-input__error").textContent, "OUT");
+      equal(fixture.querySelector(".temperature-input__grid--integers").getAttribute("aria-label"), "INT");
+      equal(plugin.undoButton.getAttribute("aria-label"), "UNDO");
+      equal(key("decimals", 5).getAttribute("aria-label"), "小数 5", "未覆盖的文案保持默认");
+      plugin.input.focus();
+      equal(plugin.decimalGroup.getAttribute("aria-label"), "PAD");
+    });
+
+    test("placeholder 可显式覆盖为空或自定义文案", () => {
+      setup({ placeholder: "" });
+      equal(plugin.input.placeholder, "");
+      setup({ placeholder: "自定义提示" });
+      equal(plugin.input.placeholder, "自定义提示");
+    });
+
+    test("destroy 清理挂载元素且移除组件样式类", () => {
+      setup({ value: "36.0" });
+      plugin.destroy();
+      equal(fixture.childElementCount, 0);
+      equal(fixture.classList.contains("temperature-input"), false);
+      plugin = null;
+    });
+
+    let failures = 0;
+    tests.forEach(({ name, run }) => {
+      const item = document.createElement("li");
+      try {
+        run();
+        item.className = "pass";
+        item.textContent = `通过：${name}`;
+      } catch (error) {
+        failures += 1;
+        item.className = "fail";
+        item.textContent = `失败：${name} — ${error.message}`;
+        console.error(error);
+      }
+      results.append(item);
+    });
+    document.body.dataset.status = failures === 0 ? "passed" : "failed";
+    document.body.dataset.failures = String(failures);
+    window.testSummary = { total: tests.length, failures };
+  </script>
+</body>
+</html>

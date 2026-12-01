@@ -1,0 +1,10 @@
+# 构建产物（可用 README 中的 tar 命令重新打包）
+*.zip
+
+# 本地验证草稿与截图（.verify/fit.html 等为临时验证页）
+.verify/
+
+# 运行时工作区元数据
+.multica/
+.kimi/
+AGENTS.md

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人体温度录入插件演示</title>
+  <link rel="stylesheet" href="temperature-input.css">
+  <style>
+    body { margin: 0; padding: 40px 20px; background: #f8fafc; color: #0f172a; font-family: system-ui, sans-serif; }
+    main { max-width: 760px; margin: auto; }
+    h1 { font-size: 26px; }
+    .demo { min-height: 250px; padding: 28px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+    @media (max-width: 560px) {
+      body { padding: 24px 12px; }
+      h1 { font-size: 22px; }
+      .demo { padding: 16px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>人体温度录入插件</h1>
+    <p>点击方块录入，再次点击已选方块清空；也可以直接在文本框中输入。</p>
+    <section class="demo" aria-label="插件演示">
+      <div id="temperature"></div>
+    </section>
+  </main>
+  <script src="temperature-input.js"></script>
+  <script>
+    new TemperatureInput("#temperature");
+  </script>
+</body>
+</html>
