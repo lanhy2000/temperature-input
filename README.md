@@ -2,6 +2,14 @@
 
 零依赖的原生 JS 体温录入组件：方块点选（整数位 36–39、小数位 0–9）与文本框直接输入双通道，内置撤销/重做、范围校验（24.0–46.5℃）、无障碍标注与移动端适配。不依赖任何框架，可在原生页面、Vue、React 等环境中嵌入。
 
+## 预览
+
+移动端真机截图（选中 38.7 ℃ 的状态）：
+
+<p>
+  <img src="temperature-input-mobile.jpg" alt="移动端真机预览：体温 38.7，整数位 38 与小数位 7 高亮选中" width="300">
+</p>
+
 ## 在线演示
 
 <https://bjfu_lhy_lanhy2000.gitee.io/temperature-input/demo.html>
