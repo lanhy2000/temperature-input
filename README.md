@@ -12,10 +12,10 @@
 
 ## 在线演示
 
-Gitee Pages 服务已下线，本仓库暂未托管在线演示。查看效果的方式：
+**<https://lanhy2000.github.io/temperature-input/demo.html>**（GitHub Pages，push 后自动部署）
 
-- 克隆或下载本仓库，用浏览器直接打开 `demo.html`（纯静态、零依赖，无需构建与服务）；
-- 根目录的 `index.html` 为静态托管入口页（自动跳转到 `demo.html`），托管平台选定后在线地址将更新于此。
+- 国内访问若较慢，可克隆或下载本仓库后用浏览器直接打开 `demo.html`（纯静态、零依赖，无需构建）；
+- 本仓库同时发布于 Gitee：<https://gitee.com/bjfu_lhy_lanhy2000/temperature-input>
 
 ## 引入
 
