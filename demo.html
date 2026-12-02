@@ -27,6 +27,9 @@
     .btn:hover { border-color: #2563eb; color: #2563eb; }
     .btn-primary { border-color: #2563eb; background: #2563eb; color: #fff; }
     .btn-primary:hover { background: #1d4ed8; color: #fff; }
+    .field-group { margin-bottom: 16px; }
+    .field-group:last-child { margin-bottom: 0; }
+    .field-label { display: block; margin-bottom: 6px; font-weight: 600; }
     body.modal-open { overflow: hidden; }
 
     @media (max-width: 560px) {
@@ -45,10 +48,16 @@
     </section>
 
     <h2>场景：弹框录入</h2>
-    <p>点击下方文本框，在弹框中完成体温录入，确定后回填到表单。</p>
+    <p>点击任一文本框，在弹框中完成体温录入，确定后回填到对应表单项。</p>
     <section class="demo">
-      <input id="recordTemp" class="modal-trigger" type="text" readonly placeholder="点击录入体温"
-             aria-label="体温（点击后在弹框中录入）" aria-haspopup="dialog">
+      <div class="field-group">
+        <label class="field-label" for="recordTemp">体温一</label>
+        <input id="recordTemp" class="modal-trigger" type="text" readonly placeholder="点击录入体温" aria-haspopup="dialog">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="recordTemp2">体温二</label>
+        <input id="recordTemp2" class="modal-trigger" type="text" readonly placeholder="点击录入体温" aria-haspopup="dialog">
+      </div>
     </section>
   </main>
 
@@ -74,16 +83,17 @@
     new TemperatureInput("#temperature");
 
     (function () {
-      const trigger = document.getElementById("recordTemp");
       const overlay = document.getElementById("tempModal");
       const mount = document.getElementById("modalTemperature");
       let modalInput = null;
       let lastFocus = null;
+      let currentField = null;
 
-      function openModal() {
+      function openModal(field) {
+        currentField = field;
         lastFocus = document.activeElement;
         if (modalInput) modalInput.destroy();
-        modalInput = new TemperatureInput(mount, { value: trigger.dataset.value || "" });
+        modalInput = new TemperatureInput(mount, { value: field.dataset.value || "" });
         overlay.hidden = false;
         document.body.classList.add("modal-open");
         // 默认不聚焦文本框：弹框停在快捷点选态，焦点落在弹框容器上（读屏可感知、Esc 仍可关闭）
@@ -99,17 +109,20 @@
 
       function applyValue() {
         const value = modalInput ? modalInput.getValue() : "";
+        if (!currentField) { closeModal(); return; }
         if (value === "") {
-          delete trigger.dataset.value;
-          trigger.value = "";
+          delete currentField.dataset.value;
+          currentField.value = "";
         } else {
-          trigger.dataset.value = value;
-          trigger.value = value + " ℃";
+          currentField.dataset.value = value;
+          currentField.value = value + " ℃";
         }
         closeModal();
       }
 
-      trigger.addEventListener("click", openModal);
+      document.querySelectorAll(".modal-trigger").forEach(function (field) {
+        field.addEventListener("click", function () { openModal(field); });
+      });
       document.getElementById("modalClose").addEventListener("click", closeModal);
       document.getElementById("modalCancel").addEventListener("click", closeModal);
       document.getElementById("modalClear").addEventListener("click", function () {
