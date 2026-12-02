@@ -9,7 +9,25 @@
     body { margin: 0; padding: 40px 20px; background: #f8fafc; color: #0f172a; font-family: system-ui, sans-serif; }
     main { max-width: 760px; margin: auto; }
     h1 { font-size: 26px; }
+    h2 { font-size: 20px; margin-top: 40px; }
     .demo { min-height: 250px; padding: 28px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+
+    /* 场景：弹框录入 */
+    .modal-trigger { width: 200px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: inherit; font-family: inherit; font-size: 18px; text-align: center; cursor: pointer; }
+    .modal-trigger:focus-visible { outline: 3px solid #bfdbfe; border-color: #2563eb; }
+    .modal-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); }
+    .modal-overlay[hidden] { display: none; }
+    .modal { width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; padding: 16px; border-radius: 12px; background: #fff; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25); }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .modal-header h3 { margin: 0; font-size: 18px; }
+    .modal-close { padding: 4px 8px; border: 0; background: transparent; color: #64748b; font-size: 22px; line-height: 1; cursor: pointer; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .btn { padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+    .btn:hover { border-color: #2563eb; color: #2563eb; }
+    .btn-primary { border-color: #2563eb; background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; color: #fff; }
+    body.modal-open { overflow: hidden; }
+
     @media (max-width: 560px) {
       body { padding: 24px 12px; }
       h1 { font-size: 22px; }
@@ -24,10 +42,85 @@
     <section class="demo" aria-label="插件演示">
       <div id="temperature"></div>
     </section>
+
+    <h2>场景：弹框录入</h2>
+    <p>点击下方文本框，在弹框中完成体温录入，确定后回填到表单。</p>
+    <section class="demo">
+      <input id="recordTemp" class="modal-trigger" type="text" readonly placeholder="点击录入体温"
+             aria-label="体温（点击后在弹框中录入）" aria-haspopup="dialog">
+    </section>
   </main>
+
+  <div id="tempModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tempModalTitle" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="tempModalTitle">录入体温</h3>
+        <button type="button" id="modalClose" class="modal-close" aria-label="关闭弹框">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="modalTemperature"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="modalClear" class="btn">清除</button>
+        <button type="button" id="modalCancel" class="btn">取消</button>
+        <button type="button" id="modalOk" class="btn btn-primary">确定</button>
+      </div>
+    </div>
+  </div>
+
   <script src="temperature-input.js"></script>
   <script>
     new TemperatureInput("#temperature");
+
+    (function () {
+      const trigger = document.getElementById("recordTemp");
+      const overlay = document.getElementById("tempModal");
+      const mount = document.getElementById("modalTemperature");
+      let modalInput = null;
+      let lastFocus = null;
+
+      function openModal() {
+        lastFocus = document.activeElement;
+        if (modalInput) modalInput.destroy();
+        modalInput = new TemperatureInput(mount, { value: trigger.dataset.value || "" });
+        overlay.hidden = false;
+        document.body.classList.add("modal-open");
+        modalInput.element.querySelector(".temperature-input__input").focus();
+      }
+
+      function closeModal() {
+        overlay.hidden = true;
+        document.body.classList.remove("modal-open");
+        if (modalInput) { modalInput.destroy(); modalInput = null; }
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+      }
+
+      function applyValue() {
+        const value = modalInput ? modalInput.getValue() : "";
+        if (value === "") {
+          delete trigger.dataset.value;
+          trigger.value = "";
+        } else {
+          trigger.dataset.value = value;
+          trigger.value = value + " ℃";
+        }
+        closeModal();
+      }
+
+      trigger.addEventListener("click", openModal);
+      document.getElementById("modalClose").addEventListener("click", closeModal);
+      document.getElementById("modalCancel").addEventListener("click", closeModal);
+      document.getElementById("modalClear").addEventListener("click", function () {
+        if (modalInput) modalInput.setValue("");
+      });
+      document.getElementById("modalOk").addEventListener("click", applyValue);
+      overlay.addEventListener("click", function (event) {
+        if (event.target === overlay) closeModal();
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !overlay.hidden) closeModal();
+      });
+    })();
   </script>
 </body>
 </html>
