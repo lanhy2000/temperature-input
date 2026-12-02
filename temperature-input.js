@@ -250,6 +250,15 @@
       this._listeners.push({ element, type, listener });
     }
 
+    // 编辑态下阻止指针按下的默认行为（浏览器不再把焦点转移到按键上）：
+    // 数字键、小数点、删除、撤销、重做统一走此守卫，否则 blur 会先退出编辑态、
+    // 键盘切回快捷方块，导致无法连续输入（如录入 40.5 时点 4 后即无法再点 0）
+    _preventFocusLoss(element) {
+      this._listen(element, "pointerdown", (event) => {
+        if (this._editing) event.preventDefault();
+      });
+    }
+
     _createButton(text, className, label) {
       const button = document.createElement("button");
       button.type = "button";
@@ -327,9 +336,7 @@
       this.dotButton.hidden = true;
       this.dotButton.tabIndex = -1;
       this._listen(this.dotButton, "click", () => this._insertCharacter("."));
-      this._listen(this.dotButton, "pointerdown", (event) => {
-        if (this._editing) event.preventDefault();
-      });
+      this._preventFocusLoss(this.dotButton);
 
       this.decimalGroup = document.createElement("div");
       this.decimalGroup.className = "temperature-input__grid temperature-input__grid--decimals";
@@ -352,9 +359,7 @@
             this._emitChange("decimal");
           }
         });
-        this._listen(button, "pointerdown", (event) => {
-          if (this._editing) event.preventDefault();
-        });
+        this._preventFocusLoss(button);
         this.decimalButtons.set(decimal, button);
         this.decimalGroup.append(button);
       });
@@ -377,13 +382,8 @@
       this.redoButton.innerHTML = createIcon("m15 7 5 5-5 5m5-5h-9a7 7 0 0 0-7 7");
       this._listen(this.undoButton, "click", () => this.undo());
       this._listen(this.redoButton, "click", () => this.redo());
-      // 编辑态下阻止指针按下时转移焦点：避免 blur 先行触发布局重排导致 click 落空
-      this._listen(this.undoButton, "pointerdown", (event) => {
-        if (this._editing) event.preventDefault();
-      });
-      this._listen(this.redoButton, "pointerdown", (event) => {
-        if (this._editing) event.preventDefault();
-      });
+      this._preventFocusLoss(this.undoButton);
+      this._preventFocusLoss(this.redoButton);
       this.history.append(this.undoButton, this.redoButton);
       this.decimalGroup.append(this.history);
 
@@ -393,9 +393,7 @@
       this.deleteButton.tabIndex = -1;
       this.deleteButton.removeAttribute("aria-pressed");
       this._listen(this.deleteButton, "click", () => this._deleteCharacter());
-      this._listen(this.deleteButton, "pointerdown", (event) => {
-        if (this._editing) event.preventDefault();
-      });
+      this._preventFocusLoss(this.deleteButton);
       // 小数点按钮固定在小数网格内（编辑态作键盘键），快捷态隐藏，
       // 组间分隔点由 .temperature-input__body::before 承担，避免移动 DOM
       this.decimalGroup.insertBefore(this.deleteButton, this.history);

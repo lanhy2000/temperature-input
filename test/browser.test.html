@@ -177,6 +177,32 @@
       selected("decimals", 5);
     });
 
+    test("编辑态逐键点击数字与小数点，编辑态与焦点全程保持（40.5 路径）", () => {
+      setup();
+      plugin.input.focus();
+      equal(document.activeElement, plugin.input, "聚焦后光标应在文本框");
+      const steps = [
+        { name: "数字 4", key: key("decimals", 4), value: "4" },
+        { name: "数字 0", key: key("decimals", 0), value: "40" },
+        { name: "小数点", key: plugin.dotButton, value: "40." },
+        { name: "数字 5", key: key("decimals", 5), value: "40.5" }
+      ];
+      for (const step of steps) {
+        equal(
+          step.key.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true })),
+          false,
+          "点击" + step.name + "时指针按下应阻止默认行为（真实浏览器中不转移焦点）"
+        );
+        step.key.click();
+        equal(plugin.value, step.value, "点击" + step.name + "后应录入 " + step.value);
+        equal(plugin.integerGroup.hidden, true, "点击" + step.name + "后应仍处编辑态（数字键盘未切回快捷方块）");
+        equal(document.activeElement, plugin.input, "点击" + step.name + "后焦点应仍在文本框，可继续输入");
+      }
+      plugin.input.blur();
+      equal(plugin.value, "40.5", "失焦校验对合法值 40.5 不清空");
+      noSelection();
+    });
+
     test("编辑态点击撤销、重做不丢失焦点且保持编辑布局", () => {
       setup();
       plugin.input.focus();
