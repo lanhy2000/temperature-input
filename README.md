@@ -1,5 +1,7 @@
 # temperature-input 体温录入插件
 
+[中文](README.md) | [English](README.en.md)
+
 零依赖的原生 JS 体温录入组件：方块点选（整数位 36–39、小数位 0–9）与文本框直接输入双通道，内置撤销/重做、范围校验（24.0–46.5℃）、无障碍标注与移动端适配。不依赖任何框架，可在原生页面、Vue、React 等环境中嵌入。
 
 ## 预览
@@ -139,5 +141,5 @@ test/browser.test.html        # 浏览器交互测试，打开页面自动运行
 - 打包使用系统自带的 bsdtar，保证压缩包内路径为标准 `/` 分隔符（避免 `Compress-Archive` 产生 `\` 导致 Linux 解压异常）：
 
   ```
-  tar -a -cf temperature-input-plugin.zip demo.html package.json README.md temperature-input.css temperature-input.js test
+  tar -a -cf temperature-input-plugin.zip demo.html package.json README.md README.en.md temperature-input.css temperature-input.js test
   ```
