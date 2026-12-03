@@ -127,6 +127,15 @@ detail = { value: "36.5", integer: 36, decimal: 5, source: "decimal" }
 
 Chrome/Edge 88+、Firefox 89+、Safari 15+（依赖 CSS Grid 与 `aspect-ratio`）。
 
+## 赞助
+
+如果这个插件帮到了你，欢迎请作者喝杯茶 ☕
+
+<p>
+  <img src="docs/donate-wechat.jpg" alt="微信赞赏码：请作者喝杯茶" width="220">
+  <img src="docs/donate-alipay.jpg" alt="支付宝收款码" width="220">
+</p>
+
 ## 开发与测试
 
 ```

@@ -119,6 +119,15 @@ The font inherits from the host page (`font-family: inherit`); overriding the va
 
 Chrome/Edge 88+, Firefox 89+, Safari 15+ (relies on CSS Grid and `aspect-ratio`).
 
+## Sponsor
+
+If this plugin helps you, buy the author a cup of tea ☕ (WeChat appreciation code on the left, Alipay on the right):
+
+<p>
+  <img src="docs/donate-wechat.jpg" alt="WeChat appreciation code" width="220">
+  <img src="docs/donate-alipay.jpg" alt="Alipay QR code" width="220">
+</p>
+
 ## Development & Testing
 
 ```

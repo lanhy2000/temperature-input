@@ -1,0 +1,5 @@
+# GitHub 仓库页会据此展示 "Sponsor this project" 按钮
+# 扫码资助入口见 README「赞助」章节的微信赞赏码与支付宝收款码
+custom:
+  - "https://github.com/lanhy2000/temperature-input/blob/main/docs/donate-wechat.jpg"
+  - "https://github.com/lanhy2000/temperature-input/blob/main/docs/donate-alipay.jpg"
