@@ -35,6 +35,11 @@
       assert(Object.is(actual, expected), `${message}：期望 ${expected}，实际 ${actual}`);
     }
 
+    // blur 处理器延迟一拍执行（防失焦竞态），涉及失焦的断言前需等待其落定
+    function flushBlur() {
+      return new Promise(function (resolve) { setTimeout(resolve, 10); });
+    }
+
     function key(group, value) {
       return fixture.querySelector(`.temperature-input__grid--${group} [aria-label$=" ${value}"]`);
     }
@@ -112,7 +117,7 @@
       equal(plugin.value, "");
     });
 
-    test("人体范围 24.0-46.5 可输入，完整超范围值提示不合理并自动清空", () => {
+    test("人体范围 24.0-46.5 可输入，完整超范围值提示不合理并自动清空", async () => {
       setup();
       manualInput("38.7");
       selected("integers", 38);
@@ -137,11 +142,12 @@
       noSelection();
       plugin.input.focus();
       plugin.input.blur();
+      await flushBlur();
       equal(plugin.value, "");
       equal(plugin.errorMessage.hidden, false);
     });
 
-    test("聚焦默认全选，数字键盘逐字输入并在失焦后恢复温度方块", () => {
+    test("聚焦默认全选，数字键盘逐字输入并在失焦后恢复温度方块", async () => {
       setup({ value: "36.5" });
       plugin.input.focus();
       equal(plugin.input.selectionStart, 0);
@@ -169,6 +175,7 @@
       noSelection();
       equal(document.activeElement, plugin.input);
       plugin.input.blur();
+      await flushBlur();
       equal(plugin.integerGroup.hidden, false);
       equal(plugin.dotButton.parentElement, plugin.decimalGroup, "小数点按钮固定在小数网格内，不再移动 DOM");
       equal(plugin.dotButton.hidden, true, "快捷态下键盘小数点应隐藏");
@@ -177,7 +184,7 @@
       selected("decimals", 5);
     });
 
-    test("编辑态逐键点击数字与小数点，编辑态与焦点全程保持（40.5 路径）", () => {
+    test("编辑态逐键点击数字与小数点，编辑态与焦点全程保持（40.5 路径）", async () => {
       setup();
       plugin.input.focus();
       equal(document.activeElement, plugin.input, "聚焦后光标应在文本框");
@@ -199,11 +206,12 @@
         equal(document.activeElement, plugin.input, "点击" + step.name + "后焦点应仍在文本框，可继续输入");
       }
       plugin.input.blur();
+      await flushBlur();
       equal(plugin.value, "40.5", "失焦校验对合法值 40.5 不清空");
       noSelection();
     });
 
-    test("编辑态点击撤销、重做不丢失焦点且保持编辑布局", () => {
+    test("编辑态点击撤销、重做不丢失焦点且保持编辑布局", async () => {
       setup();
       plugin.input.focus();
       key("decimals", 3).click();
@@ -222,13 +230,14 @@
       plugin.dotButton.click();
       key("decimals", 5).click();
       plugin.input.blur();
+      await flushBlur();
       equal(plugin.value, "36.5", "会话结束应提交一次完整温度");
       equal(plugin.undoButton.disabled, true, "首次提交后没有更早历史，撤销不可用");
       selected("integers", 36);
       selected("decimals", 5);
     });
 
-    test("数字键盘整段输入只记一次完整温度，撤销一步回退整段", () => {
+    test("数字键盘整段输入只记一次完整温度，撤销一步回退整段", async () => {
       setup({ value: "36.5" });
       plugin.input.focus();
       plugin.input.setSelectionRange(plugin.input.value.length, plugin.input.value.length);
@@ -240,6 +249,7 @@
       equal(plugin.value, "36.5", "撤销应一步回到会话起点，而非逐字符回退");
       equal(plugin.integerGroup.hidden, true);
       plugin.input.blur();
+      await flushBlur();
       equal(plugin.value, "36.5");
       equal(plugin.undoButton.disabled, true, "会话值与会话起点相同不重复入历史");
       selected("integers", 36);
@@ -352,7 +362,7 @@
       equal(plugin.getNumber(), null);
     });
 
-    test("invalidPolicy keep 保留超范围值标红待改，失焦才清空", () => {
+    test("invalidPolicy keep 保留超范围值标红待改，失焦才清空", async () => {
       setup({ invalidPolicy: "keep" });
       manualInput("50.0");
       equal(plugin.value, "50.0", "keep 策略应保留超范围值");
@@ -366,6 +376,7 @@
       manualInput("47.2");
       plugin.input.focus();
       plugin.input.blur();
+      await flushBlur();
       equal(plugin.value, "", "keep 策略下失焦仍应清空未修正的超范围值");
       equal(plugin.errorMessage.hidden, false);
     });
@@ -396,23 +407,25 @@
     });
 
     let failures = 0;
-    tests.forEach(({ name, run }) => {
-      const item = document.createElement("li");
-      try {
-        run();
-        item.className = "pass";
-        item.textContent = `通过：${name}`;
-      } catch (error) {
-        failures += 1;
-        item.className = "fail";
-        item.textContent = `失败：${name} — ${error.message}`;
-        console.error(error);
+    (async function () {
+      for (const { name, run } of tests) {
+        const item = document.createElement("li");
+        try {
+          await run();
+          item.className = "pass";
+          item.textContent = `通过：${name}`;
+        } catch (error) {
+          failures += 1;
+          item.className = "fail";
+          item.textContent = `失败：${name} — ${error.message}`;
+          console.error(error);
+        }
+        results.append(item);
       }
-      results.append(item);
-    });
-    document.body.dataset.status = failures === 0 ? "passed" : "failed";
-    document.body.dataset.failures = String(failures);
-    window.testSummary = { total: tests.length, failures };
+      document.body.dataset.status = failures === 0 ? "passed" : "failed";
+      document.body.dataset.failures = String(failures);
+      window.testSummary = { total: tests.length, failures };
+    })();
   </script>
 </body>
 </html>

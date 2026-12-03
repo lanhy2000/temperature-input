@@ -1,6 +1,6 @@
 {
   "name": "temperature-input-plugin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "零依赖的人体温度录入 JS 前端插件",
   "scripts": {

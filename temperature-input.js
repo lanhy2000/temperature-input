@@ -10,7 +10,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  const VERSION = "1.2.0";
+  const VERSION = "1.2.1";
   const MAX_HISTORY = 50;
   const INTEGER_VALUES = [36, 37, 38, 39];
   const DECIMAL_VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
@@ -186,6 +186,7 @@
       this.element = resolveElement(target);
       this.options = options;
       this.texts = { ...DEFAULT_TEXTS, ...(options.texts || {}) };
+      this._destroyed = false;
       this.model = new TemperatureInputModel(options.value);
       this._editing = false;
       this.integerButtons = new Map();
@@ -222,6 +223,11 @@
       if (this.model.undo()) {
         this._hideRangeError();
         this._render();
+        // 编辑态下部分内核会先失焦：把光标放回行尾，保持编辑态可继续输入
+        if (this._editing) {
+          this.input.focus({ preventScroll: true });
+          this.input.setSelectionRange(this.input.value.length, this.input.value.length);
+        }
         this._emitChange("undo");
       }
       return this;
@@ -231,12 +237,17 @@
       if (this.model.redo()) {
         this._hideRangeError();
         this._render();
+        if (this._editing) {
+          this.input.focus({ preventScroll: true });
+          this.input.setSelectionRange(this.input.value.length, this.input.value.length);
+        }
         this._emitChange("redo");
       }
       return this;
     }
 
     destroy() {
+      this._destroyed = true;
       this._listeners.forEach(({ element, type, listener }) => {
         element.removeEventListener(type, listener);
       });
@@ -251,10 +262,15 @@
     }
 
     // 编辑态下阻止指针按下的默认行为（浏览器不再把焦点转移到按键上）：
-    // 数字键、小数点、删除、撤销、重做统一走此守卫，否则 blur 会先退出编辑态、
-    // 键盘切回快捷方块，导致无法连续输入（如录入 40.5 时点 4 后即无法再点 0）
+    // pointerdown 覆盖现代浏览器与触屏；mousedown 兜底不支持 Pointer Events 的
+    // 旧内核（部分安卓定制 WebView、早期鸿蒙内核）。数字键、小数点、删除、撤销、
+    // 重做统一走此守卫，否则 blur 会先退出编辑态、键盘切回快捷方块，导致无法
+    // 连续输入（如录入 40.5 时点 4 后即无法再点 0）
     _preventFocusLoss(element) {
       this._listen(element, "pointerdown", (event) => {
+        if (this._editing) event.preventDefault();
+      });
+      this._listen(element, "mousedown", (event) => {
         if (this._editing) event.preventDefault();
       });
     }
@@ -407,12 +423,20 @@
         this.input.select();
       });
       this._listen(this.input, "blur", () => {
-        this._setEditing(false);
-        if (this.model.value !== "" && !isTemperatureInRange(this.model.value)) {
-          this._rejectValue("blur");
-        }
-        this.model.endEditSession();
-        this._render();
+        // 部分手机内核点自绘按键时会先让 input 失焦（preventDefault 不生效），
+        // 若立即切回快捷态，布局重排会让随后的 click 落空、数字输不上。
+        // 延迟一拍：若按键的 click 已把焦点拉回 input（内部按键引起），保持编辑态；
+        // 只有焦点确实离开（点到外部）才切回快捷态并结束录入会话。
+        setTimeout(() => {
+          if (this._destroyed) return;
+          if (document.activeElement === this.input) return;
+          this._setEditing(false);
+          if (this.model.value !== "" && !isTemperatureInRange(this.model.value)) {
+            this._rejectValue("blur");
+          }
+          this.model.endEditSession();
+          this._render();
+        }, 0);
       });
       this._listen(this.input, "input", () => {
         this._commitValue(this.input.value, "input");
