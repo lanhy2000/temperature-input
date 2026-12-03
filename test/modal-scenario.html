@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>弹框双字段场景回归</title>
+  <link rel="stylesheet" href="../temperature-input.css">
+  <style>
+    body { margin: 0; padding: 24px; background: #f8fafc; color: #0f172a; font-family: system-ui, sans-serif; }
+    .field-group { margin-bottom: 16px; }
+    .field-label { display: block; margin-bottom: 6px; font-weight: 600; }
+    .modal-trigger { width: 200px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-size: 18px; text-align: center; cursor: pointer; }
+    .modal-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); }
+    .modal-overlay[hidden] { display: none; }
+    .modal { width: 100%; max-width: 560px; padding: 16px; border-radius: 12px; background: #fff; }
+    .modal:focus { outline: none; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .btn { padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+    .btn-primary { border-color: #2563eb; background: #2563eb; color: #fff; }
+    pre { margin-top: 16px; padding: 12px; background: #0f172a; color: #22c55e; border-radius: 8px; white-space: pre-wrap; }
+  </style>
+</head>
+<body data-failures="0">
+  <div class="field-group">
+    <label class="field-label" for="recordTemp">体温一</label>
+    <input id="recordTemp" class="modal-trigger" type="text" readonly placeholder="点击录入体温" aria-haspopup="dialog">
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="recordTemp2">体温二</label>
+    <input id="recordTemp2" class="modal-trigger" type="text" readonly placeholder="点击录入体温" aria-haspopup="dialog">
+  </div>
+  <div id="tempModal" class="modal-overlay" hidden>
+    <div class="modal" tabindex="-1">
+      <div class="modal-body"><div id="modalTemperature"></div></div>
+      <div class="modal-footer">
+        <button type="button" id="modalCancel" class="btn">取消</button>
+        <button type="button" id="modalOk" class="btn btn-primary">确定</button>
+      </div>
+    </div>
+  </div>
+  <pre id="report">pending</pre>
+  <script src="../temperature-input.js"></script>
+  <script>
+    (function () {
+      const overlay = document.getElementById("tempModal");
+      const mount = document.getElementById("modalTemperature");
+      let modalInput = null;
+      let currentField = null;
+
+      function openModal(field) {
+        currentField = field;
+        if (modalInput) modalInput.destroy();
+        modalInput = new TemperatureInput(mount, { locale: "zh-CN", value: field.dataset.value || "" });
+        overlay.hidden = false;
+        overlay.querySelector(".modal").focus();
+      }
+      function closeModal() {
+        overlay.hidden = true;
+        if (modalInput) { modalInput.destroy(); modalInput = null; }
+      }
+      function applyValue() {
+        const value = modalInput ? modalInput.getValue() : "";
+        if (!currentField) { closeModal(); return; }
+        if (value === "") { delete currentField.dataset.value; currentField.value = ""; }
+        else { currentField.dataset.value = value; currentField.value = value + " ℃"; }
+        closeModal();
+      }
+      document.querySelectorAll(".modal-trigger").forEach(function (field) {
+        field.addEventListener("click", function () { openModal(field); });
+      });
+      document.getElementById("modalCancel").addEventListener("click", closeModal);
+      document.getElementById("modalOk").addEventListener("click", applyValue);
+    })();
+
+    // —— 自动化驱动 ——
+    const lines = [];
+    let failures = 0;
+    function assert(cond, msg) {
+      if (!cond) failures += 1;
+      lines.push((cond ? "PASS " : "FAIL ") + msg);
+    }
+    const overlay = document.getElementById("tempModal");
+    const f1 = document.getElementById("recordTemp");
+    const f2 = document.getElementById("recordTemp2");
+    const dec = (n) => document.querySelector('#modalTemperature .temperature-input__grid--decimals [aria-label="小数 ' + n + '"]');
+    const inputInModal = () => document.querySelector("#modalTemperature .temperature-input__input");
+
+    // 1. 字段一：默认快捷点选态、焦点在弹框容器
+    f1.click();
+    assert(overlay.hidden === false, "点击文本框后弹框应出现");
+    assert(document.activeElement === overlay.querySelector(".modal"), "默认焦点应落在弹框容器，而非文本框");
+    assert(document.querySelector("#modalTemperature .temperature-input__grid--integers").hidden === false, "默认应为快捷点选态（整数方块可见）");
+
+    // 2. 字段一：进编辑态录 40.5 → 确定 → 回填
+    inputInModal().focus();
+    dec("4").click();
+    dec("0").click();
+    document.querySelector("#modalTemperature .temperature-input__dot").click();
+    dec("5").click();
+    assert(inputInModal().value === "40.5", "字段一键盘录入 40.5 成功");
+    document.getElementById("modalOk").click();
+    assert(f1.value === "40.5 ℃", "字段一确定后回填 40.5 ℃，实际 " + f1.value);
+    assert(f1.dataset.value === "40.5", "字段一 dataset 应保存 40.5");
+
+    // 3. 字段二：应为空默认；录 38.2 → 确定 → 回填；字段一不受影响
+    f2.click();
+    assert(inputInModal().value === "", "字段二打开时弹框应从空值开始");
+    inputInModal().focus();
+    dec("3").click();
+    dec("8").click();
+    document.querySelector("#modalTemperature .temperature-input__dot").click();
+    dec("2").click();
+    assert(inputInModal().value === "38.2", "字段二键盘录入 38.2 成功");
+    document.getElementById("modalOk").click();
+    assert(f2.value === "38.2 ℃", "字段二确定后回填 38.2 ℃，实际 " + f2.value);
+    assert(f1.value === "40.5 ℃", "字段二回填后字段一应保持 40.5 ℃ 不变");
+
+    // 4. 字段二重开 → 带出 38.2；清空 → 确定 → 字段二清空
+    f2.click();
+    assert(inputInModal().value === "38.2", "字段二重开应带出已确认值 38.2");
+    document.getElementById("modalOk").click();
+    assert(f2.value === "38.2 ℃", "直接确定应保持原值");
+    f2.click();
+    dec("3").click(); // 快捷点选态：点小数 3 → 保留整数位 38 → 38.3
+    assert(inputInModal().value === "38.3", "快捷点选态点小数 3 应保留整数位产出 38.3");
+    document.getElementById("modalOk").click();
+    assert(f2.value === "38.3 ℃", "快捷点选录入 38.3 回填成功");
+
+    // 5. 取消路径：字段一改动后取消 → 不回填
+    f1.click();
+    assert(inputInModal().value === "40.5", "字段一重开应带出 40.5");
+    inputInModal().focus(); // 聚焦即全选
+    document.querySelector("#modalTemperature .temperature-input__delete").click();
+    assert(inputInModal().value === "", "全选删除后应为空");
+    dec("9").click();
+    assert(inputInModal().value === "9", "重新输入 9 成功");
+    document.getElementById("modalCancel").click();
+    assert(overlay.hidden === true, "取消后弹框应关闭");
+    assert(f1.value === "40.5 ℃", "取消不应改动字段一，仍为 40.5 ℃");
+    f1.click();
+    assert(inputInModal().value === "40.5", "取消后重开仍应带出 40.5（未提交的 9 被丢弃）");
+    document.getElementById("modalCancel").click();
+    document.body.dataset.status = failures === 0 ? "passed" : "failed";
+    document.body.dataset.failures = String(failures);
+    document.getElementById("report").textContent = lines.join("\n") + "\n结果：" + (failures === 0 ? "全部通过" : failures + " 项失败");
+  </script>
+</body>
+</html>
