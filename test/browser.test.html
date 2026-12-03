@@ -60,7 +60,8 @@
     function setup(options) {
       if (plugin) plugin.destroy();
       fixture.replaceChildren();
-      plugin = new TemperatureInput(fixture, options);
+      // 固定 zh-CN：断言默认中文文案，不受测试浏览器语言影响
+      plugin = new TemperatureInput(fixture, Object.assign({ locale: "zh-CN" }, options));
     }
 
     test("整数按 2×2 排列，数字与历史按钮组成 2×6 整体并居中", () => {
@@ -389,6 +390,34 @@
       equal(key("decimals", 5).getAttribute("aria-label"), "小数 5", "未覆盖的文案保持默认");
       plugin.input.focus();
       equal(plugin.decimalGroup.getAttribute("aria-label"), "PAD");
+    });
+
+    test("locale en 使用英文语言包", () => {
+      setup({ locale: "en", value: "37.4" });
+      equal(plugin.locale, "en");
+      equal(fixture.querySelector(".temperature-input__label").textContent, "Temperature");
+      equal(fixture.querySelector(".temperature-input__input").placeholder, "Enter 24.0-46.5");
+      equal(fixture.querySelector(".temperature-input__grid--integers").getAttribute("aria-label"), "Integer part");
+      equal(key("decimals", 5).getAttribute("aria-label"), "Decimal 5");
+      equal(plugin.undoButton.getAttribute("aria-label"), "Undo entry");
+      equal(plugin.texts.rangeError, "Invalid temperature. Enter a value between 24.0 and 46.5 ℃");
+      selected("integers", 37);
+      selected("decimals", 4);
+      manualInput("50.0");
+      equal(fixture.querySelector(".temperature-input__error").textContent, "Invalid temperature. Enter a value between 24.0 and 46.5 ℃");
+    });
+
+    test("locale auto 跟随浏览器语言（无 zh 前缀解析为 en）", () => {
+      setup({ locale: "auto" });
+      const expected = /^zh/i.test(navigator.language || "") ? "zh-CN" : "en";
+      equal(plugin.locale, expected);
+      equal(plugin.texts.label, expected === "zh-CN" ? "体温" : "Temperature");
+    });
+
+    test("texts 覆盖项优先于 locale 语言包", () => {
+      setup({ locale: "en", texts: { rangeError: "OUT" } });
+      equal(fixture.querySelector(".temperature-input__error").textContent, "OUT");
+      equal(plugin.texts.integerGroup, "Integer part", "未覆盖键取语言包默认");
     });
 
     test("placeholder 可显式覆盖为空或自定义文案", () => {

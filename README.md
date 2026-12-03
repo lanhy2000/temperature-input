@@ -40,13 +40,21 @@ CommonJS 环境（打包器）同样可用：`const { TemperatureInput, Temperat
 | 选项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `value` | string | `""` | 初始值；格式非法自动置空，完整但超范围按 `invalidPolicy` 处理 |
+| `locale` | `"zh-CN" \| "en" \| "auto"` | `"auto"` | 界面与无障碍文案语言；`auto` 按 `navigator.language` 自动选择（zh 前缀 → zh-CN，其余 → en），未知语言回退 zh-CN |
 | `label` | string | `"体温"` | 输入框标签文本（也可经 `texts.label` 配置） |
 | `placeholder` | string | `"可输入 24.0-46.5"` | 输入框占位文本，传空字符串可隐藏 |
 | `invalidPolicy` | `"clear" \| "keep"` | `"clear"` | 完整值超范围时的处理：`clear` 立即清空并提示；`keep` 保留值、标红提示待修改，失焦仍未修正才清空 |
-| `texts` | object | 见下文 | 自定义界面与无障碍文案，与默认值浅合并 |
+| `texts` | object | 见下文 | 自定义界面与无障碍文案，在当前语言包基础上浅合并覆盖 |
 | `onChange` | function | — | 值变化回调，参数与自定义事件 `detail` 相同 |
 
-`texts` 可覆盖的键及默认值：`label`（体温）、`placeholder`（可输入 24.0-46.5）、`rangeError`（温度不合理，请输入 24.0-46.5℃）、`integerGroup`（整数位）、`decimalGroup`（小数位）、`keypadGroup`（数字键盘）、`historyGroup`（录入历史）、`undo`（撤销录入）、`redo`（重做录入）、`undoTitle`（撤销）、`redoTitle`（重做）、`delete`（删除）、`integerKeyFormat`（`整数 {n}`）、`decimalKeyFormat`（`小数 {n}`），格式串中 `{n}` 为占位符。
+`texts` 可覆盖的键及默认值（随 `locale` 语言包变化）：`label`（体温 / Temperature）、`placeholder`（可输入 24.0-46.5 / Enter 24.0-46.5）、`rangeError`（温度不合理，请输入 24.0-46.5℃ / Invalid temperature. Enter a value between 24.0 and 46.5 ℃）、`integerGroup`（整数位 / Integer part）、`decimalGroup`（小数位 / Decimal digit）、`keypadGroup`（数字键盘 / Numeric keypad）、`historyGroup`（录入历史 / Input history）、`undo`（撤销录入 / Undo entry）、`redo`（重做录入 / Redo entry）、`undoTitle`（撤销 / Undo）、`redoTitle`（重做 / Redo）、`delete`（删除 / Delete）、`integerKeyFormat`（`整数 {n}` / `Integer {n}`）、`decimalKeyFormat`（`小数 {n}` / `Decimal {n}`），格式串中 `{n}` 为占位符。
+
+## 国际化
+
+- 内置 `zh-CN`（简体中文）与 `en`（English）两个语言包，覆盖界面文案与全部无障碍标注；
+- `locale: "auto"`（默认）按浏览器语言自动选择；显式传 `"zh-CN"` / `"en"` 强制指定，语言前缀亦可匹配（如 `en-GB` → en）；
+- `texts` 选项在当前语言包基础上浅合并覆盖单个键，适合中英混排或品牌定制文案；
+- 新增语言：在 `temperature-input.js` 的 `I18N` 对象中按现有键结构添加语言包即可，无需改动组件逻辑；运行时可通过 `plugin.locale` 读取解析后的语言。
 
 ## 实例方法（均可链式调用）
 

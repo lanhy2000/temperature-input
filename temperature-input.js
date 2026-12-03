@@ -10,28 +10,67 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  const VERSION = "1.2.1";
+  const VERSION = "1.3.0";
   const MAX_HISTORY = 50;
   const INTEGER_VALUES = [36, 37, 38, 39];
   const DECIMAL_VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
   let instanceCount = 0;
 
-  const DEFAULT_TEXTS = {
-    label: "体温",
-    placeholder: "可输入 24.0-46.5",
-    rangeError: "温度不合理，请输入 24.0-46.5℃",
-    integerGroup: "整数位",
-    decimalGroup: "小数位",
-    keypadGroup: "数字键盘",
-    historyGroup: "录入历史",
-    undo: "撤销录入",
-    redo: "重做录入",
-    undoTitle: "撤销",
-    redoTitle: "重做",
-    delete: "删除",
-    integerKeyFormat: "整数 {n}",
-    decimalKeyFormat: "小数 {n}"
+  // 内置语言包：zh-CN（简体中文）、en（English）
+  const I18N = {
+    "zh-CN": {
+      label: "体温",
+      placeholder: "可输入 24.0-46.5",
+      rangeError: "温度不合理，请输入 24.0-46.5℃",
+      integerGroup: "整数位",
+      decimalGroup: "小数位",
+      keypadGroup: "数字键盘",
+      historyGroup: "录入历史",
+      undo: "撤销录入",
+      redo: "重做录入",
+      undoTitle: "撤销",
+      redoTitle: "重做",
+      delete: "删除",
+      integerKeyFormat: "整数 {n}",
+      decimalKeyFormat: "小数 {n}"
+    },
+    en: {
+      label: "Temperature",
+      placeholder: "Enter 24.0-46.5",
+      rangeError: "Invalid temperature. Enter a value between 24.0 and 46.5 ℃",
+      integerGroup: "Integer part",
+      decimalGroup: "Decimal digit",
+      keypadGroup: "Numeric keypad",
+      historyGroup: "Input history",
+      undo: "Undo entry",
+      redo: "Redo entry",
+      undoTitle: "Undo",
+      redoTitle: "Redo",
+      delete: "Delete",
+      integerKeyFormat: "Integer {n}",
+      decimalKeyFormat: "Decimal {n}"
+    }
   };
+
+  // locale 解析：显式 locale 优先（支持语言前缀匹配，如 en-GB → en、zh-TW → zh-CN），
+  // "auto" 或未指定时按浏览器语言，均未命中回退 zh-CN
+  function resolveLocale(locale) {
+    const wanted = typeof locale === "string" ? locale.trim().toLowerCase() : "";
+    const candidates = [];
+    if (wanted && wanted !== "auto") candidates.push(wanted);
+    if (typeof navigator !== "undefined" && navigator.language) {
+      candidates.push(String(navigator.language).toLowerCase());
+    }
+    const keys = Object.keys(I18N);
+    for (let i = 0; i < candidates.length; i += 1) {
+      const tag = candidates[i];
+      for (let j = 0; j < keys.length; j += 1) {
+        const key = keys[j].toLowerCase();
+        if (key === tag || key.split("-")[0] === tag.split("-")[0]) return keys[j];
+      }
+    }
+    return "zh-CN";
+  }
 
   function normalizeValue(value) {
     return value === null || value === undefined ? "" : String(value);
@@ -185,7 +224,8 @@
     constructor(target, options = {}) {
       this.element = resolveElement(target);
       this.options = options;
-      this.texts = { ...DEFAULT_TEXTS, ...(options.texts || {}) };
+      this.locale = resolveLocale(options.locale);
+      this.texts = { ...I18N[this.locale], ...(options.texts || {}) };
       this._destroyed = false;
       this.model = new TemperatureInputModel(options.value);
       this._editing = false;

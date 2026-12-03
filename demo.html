@@ -8,8 +8,12 @@
   <style>
     body { margin: 0; padding: 40px 20px; background: #f8fafc; color: #0f172a; font-family: system-ui, sans-serif; }
     main { max-width: 760px; margin: auto; }
-    h1 { font-size: 26px; }
+    h1 { font-size: 26px; margin-bottom: 8px; }
     h2 { font-size: 20px; margin-top: 40px; }
+    .lang { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+    .lang-label { font-size: 13px; color: #64748b; }
+    .lang-btn { padding: 4px 12px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #475569; font: inherit; font-size: 13px; cursor: pointer; }
+    .lang-btn.is-active { border-color: #2563eb; background: #2563eb; color: #fff; }
     .demo { min-height: 250px; padding: 28px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
 
     /* 场景：弹框录入 */
@@ -41,22 +45,27 @@
 </head>
 <body>
   <main>
-    <h1>人体温度录入插件</h1>
-    <p>点击方块录入，再次点击已选方块清空；也可以直接在文本框中输入。</p>
+    <h1 id="pageTitle"></h1>
+    <p class="lang">
+      <span class="lang-label">语言 / Language</span>
+      <button type="button" class="lang-btn is-active" data-lang="zh-CN">中文</button>
+      <button type="button" class="lang-btn" data-lang="en">English</button>
+    </p>
+    <p id="quickDesc"></p>
     <section class="demo" aria-label="插件演示">
       <div id="temperature"></div>
     </section>
 
-    <h2>场景：弹框录入</h2>
-    <p>点击任一文本框，在弹框中完成体温录入，确定后回填到对应表单项。</p>
+    <h2 id="modalSceneTitle"></h2>
+    <p id="modalSceneDesc"></p>
     <section class="demo">
       <div class="field-group">
-        <label class="field-label" for="recordTemp">体温一</label>
-        <input id="recordTemp" class="modal-trigger" type="text" readonly placeholder="点击录入体温" aria-haspopup="dialog">
+        <label class="field-label" for="recordTemp" id="fieldALabel"></label>
+        <input id="recordTemp" class="modal-trigger" type="text" readonly placeholder="" aria-haspopup="dialog">
       </div>
       <div class="field-group">
-        <label class="field-label" for="recordTemp2">体温二</label>
-        <input id="recordTemp2" class="modal-trigger" type="text" readonly placeholder="点击录入体温" aria-haspopup="dialog">
+        <label class="field-label" for="recordTemp2" id="fieldBLabel"></label>
+        <input id="recordTemp2" class="modal-trigger" type="text" readonly placeholder="" aria-haspopup="dialog">
       </div>
     </section>
   </main>
@@ -64,39 +73,108 @@
   <div id="tempModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tempModalTitle" hidden>
     <div class="modal" tabindex="-1">
       <div class="modal-header">
-        <h3 id="tempModalTitle">录入体温</h3>
+        <h3 id="tempModalTitle"></h3>
         <button type="button" id="modalClose" class="modal-close" aria-label="关闭弹框">×</button>
       </div>
       <div class="modal-body">
         <div id="modalTemperature"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" id="modalClear" class="btn">清除</button>
-        <button type="button" id="modalCancel" class="btn">取消</button>
-        <button type="button" id="modalOk" class="btn btn-primary">确定</button>
+        <button type="button" id="modalClear" class="btn"></button>
+        <button type="button" id="modalCancel" class="btn"></button>
+        <button type="button" id="modalOk" class="btn btn-primary"></button>
       </div>
     </div>
   </div>
 
   <script src="temperature-input.js"></script>
   <script>
-    new TemperatureInput("#temperature");
-
     (function () {
-      const overlay = document.getElementById("tempModal");
-      const mount = document.getElementById("modalTemperature");
+      const DEMO_I18N = {
+        "zh-CN": {
+          htmlLang: "zh-CN",
+          pageTitle: "人体温度录入插件",
+          quickDesc: "点击方块录入，再次点击已选方块清空；也可以直接在文本框中输入。",
+          modalSceneTitle: "场景：弹框录入",
+          modalSceneDesc: "点击任一文本框，在弹框中完成体温录入，确定后回填到对应表单项。",
+          fieldA: "体温一",
+          fieldB: "体温二",
+          triggerPlaceholder: "点击录入体温",
+          modalTitle: "录入体温",
+          clear: "清除",
+          cancel: "取消",
+          ok: "确定"
+        },
+        en: {
+          htmlLang: "en",
+          pageTitle: "Body Temperature Input Plugin",
+          quickDesc: "Tap a block to enter, tap it again to clear; or type directly in the box.",
+          modalSceneTitle: "Scenario: dialog entry",
+          modalSceneDesc: "Click either box, complete the entry in the dialog, and confirm to fill it back.",
+          fieldA: "Temperature 1",
+          fieldB: "Temperature 2",
+          triggerPlaceholder: "Click to enter",
+          modalTitle: "Enter temperature",
+          clear: "Clear",
+          cancel: "Cancel",
+          ok: "OK"
+        }
+      };
+
+      let lang = "zh-CN";
+      let mainInput = null;
       let modalInput = null;
       let lastFocus = null;
       let currentField = null;
+
+      function t() { return DEMO_I18N[lang]; }
+
+      function rebuildMain() {
+        const keep = mainInput ? mainInput.getValue() : "";
+        if (mainInput) mainInput.destroy();
+        mainInput = new TemperatureInput("#temperature", { locale: lang, value: keep });
+      }
+
+      function applyLang(next) {
+        lang = next;
+        const pack = t();
+        document.documentElement.lang = pack.htmlLang;
+        document.title = pack.pageTitle;
+        document.getElementById("pageTitle").textContent = pack.pageTitle;
+        document.getElementById("quickDesc").textContent = pack.quickDesc;
+        document.getElementById("modalSceneTitle").textContent = pack.modalSceneTitle;
+        document.getElementById("modalSceneDesc").textContent = pack.modalSceneDesc;
+        document.getElementById("fieldALabel").textContent = pack.fieldA;
+        document.getElementById("fieldBLabel").textContent = pack.fieldB;
+        document.getElementById("tempModalTitle").textContent = pack.modalTitle;
+        document.getElementById("modalClear").textContent = pack.clear;
+        document.getElementById("modalCancel").textContent = pack.cancel;
+        document.getElementById("modalOk").textContent = pack.ok;
+        document.getElementById("recordTemp").placeholder = pack.triggerPlaceholder;
+        document.getElementById("recordTemp2").placeholder = pack.triggerPlaceholder;
+        document.querySelectorAll(".lang-btn").forEach(function (btn) {
+          btn.classList.toggle("is-active", btn.dataset.lang === lang);
+        });
+        rebuildMain();
+      }
+
+      document.querySelectorAll(".lang-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.dataset.lang !== lang) applyLang(btn.dataset.lang);
+        });
+      });
+
+      // —— 弹框录入场景 ——
+      const overlay = document.getElementById("tempModal");
+      const mount = document.getElementById("modalTemperature");
 
       function openModal(field) {
         currentField = field;
         lastFocus = document.activeElement;
         if (modalInput) modalInput.destroy();
-        modalInput = new TemperatureInput(mount, { value: field.dataset.value || "" });
+        modalInput = new TemperatureInput(mount, { locale: lang, value: field.dataset.value || "" });
         overlay.hidden = false;
         document.body.classList.add("modal-open");
-        // 默认不聚焦文本框：弹框停在快捷点选态，焦点落在弹框容器上（读屏可感知、Esc 仍可关闭）
         overlay.querySelector(".modal").focus();
       }
 
@@ -135,6 +213,8 @@
       document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && !overlay.hidden) closeModal();
       });
+
+      applyLang("zh-CN");
     })();
   </script>
 </body>
